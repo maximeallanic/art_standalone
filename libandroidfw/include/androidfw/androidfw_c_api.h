@@ -486,6 +486,8 @@ enum file_type {
 const struct ApkAssets *ApkAssets_load(const char *path, bool system);
 const struct ApkAssets *ApkAssets_loadDir(const char *path);
 
+void ResTable_config_setBcp47Locale(struct ResTable_config *config, const char *locale);
+
 struct AssetManager *AssetManager_new(void);
 void AssetManager_lock(struct AssetManager *asset_manager);
 void AssetManager_unlock(struct AssetManager *asset_manager);

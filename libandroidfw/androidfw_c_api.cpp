@@ -47,6 +47,11 @@ extern "C" void AssetManager_unlock(struct AssetManager *asset_manager)
   assetManager->_unlock_mutex();
 }
 
+extern "C" void ResTable_config_setBcp47Locale(struct ResTable_config *config, const char *locale)
+{
+  reinterpret_cast<android::ResTable_config *>(config)->setBcp47Locale(locale);
+}
+
 extern "C" void AssetManager_setConfiguration(struct AssetManager *asset_manager, const ResTable_config *config/*, const char* locale*/)
 {
   GuardedAssetManager2 *assetManager = reinterpret_cast<GuardedAssetManager2 *>(asset_manager);
