@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "../../../bionic_translation/linker/dlfcn.h"
 #include "nativebridge/native_bridge.h"
 
 #include <cstring>
@@ -105,7 +106,8 @@ void* OpenSystemLibrary(const char* path, int flags) {
   };
   return android_dlopen_ext(path, flags, &dlextinfo);
 #else
-  return dlopen(path, flags);
+  // a native bridge is an Android (bionic) library, loaded like the app's own libraries
+  return bionic_dlopen(path, flags);
 #endif
 }
 
@@ -179,6 +181,8 @@ enum NativeBridgeImplementationVersion {
   PRE_ZYGOTE_FORK_VERSION = 6,
   // The version with critical_native support
   CRITICAL_NATIVE_SUPPORT_VERSION = 7,
+  // The version with support for identifying natively bridged function pointers.
+  IDENTIFY_NATIVELY_BRIDGED_FUNCTION_POINTERS_VERSION = 8,
 };
 
 // Whether we had an error at some point.
@@ -306,7 +310,7 @@ bool LoadNativeBridge(const char* nb_library_filename,
       void* handle = OpenSystemLibrary(nb_library_filename, RTLD_LAZY);
 
       if (handle != nullptr) {
-        callbacks = reinterpret_cast<NativeBridgeCallbacks*>(dlsym(handle,
+        callbacks = reinterpret_cast<NativeBridgeCallbacks*>(bionic_dlsym(handle,
                                                                    kNativeBridgeInterfaceSymbol));
         if (callbacks != nullptr) {
           if (isCompatibleWith(NAMESPACE_VERSION)) {
@@ -316,15 +320,15 @@ bool LoadNativeBridge(const char* nb_library_filename,
             ALOGW("Unsupported native bridge API in %s (is version %d not compatible with %d)",
                   nb_library_filename, callbacks->version, NAMESPACE_VERSION);
             callbacks = nullptr;
-            dlclose(handle);
+            bionic_dlclose(handle);
           }
         } else {
-          dlclose(handle);
+          bionic_dlclose(handle);
           ALOGW("Unsupported native bridge API in %s: %s not found",
                 nb_library_filename, kNativeBridgeInterfaceSymbol);
         }
       } else {
-        ALOGW("Failed to load native bridge implementation: %s", dlerror());
+        ALOGW("Failed to load native bridge implementation: %s", bionic_dlerror());
       }
 
       // Two failure conditions: could not find library (dlopen failed), or could not find native
@@ -444,26 +448,6 @@ void PreZygoteForkNativeBridge() {
   }
 }
 
-static void SetCpuAbi(JNIEnv* env, jclass build_class, const char* field, const char* value) {
-  if (value != nullptr) {
-    jfieldID field_id = env->GetStaticFieldID(build_class, field, "Ljava/lang/String;");
-    if (field_id == nullptr) {
-      env->ExceptionClear();
-      ALOGW("Could not find %s field.", field);
-      return;
-    }
-
-    jstring str = env->NewStringUTF(value);
-    if (str == nullptr) {
-      env->ExceptionClear();
-      ALOGW("Could not create string %s.", value);
-      return;
-    }
-
-    env->SetStaticObjectField(build_class, field_id, str);
-  }
-}
-
 // Set up the environment for the bridged app.
 static void SetupEnvironment(const NativeBridgeCallbacks* cbs, JNIEnv* env, const char* isa) {
   // Need a JNIEnv* to do anything.
@@ -487,19 +471,12 @@ static void SetupEnvironment(const NativeBridgeCallbacks* cbs, JNIEnv* env, cons
     return;
   }
 
-  // Reset CPU_ABI & CPU_ABI2 to values required by the apps running with native bridge.
-  if (env_values->cpu_abi != nullptr || env_values->cpu_abi2 != nullptr ||
-      env_values->abi_count >= 0) {
-    jclass bclass_id = env->FindClass("android/os/Build");
-    if (bclass_id != nullptr) {
-      SetCpuAbi(env, bclass_id, "CPU_ABI", env_values->cpu_abi);
-      SetCpuAbi(env, bclass_id, "CPU_ABI2", env_values->cpu_abi2);
-    } else {
-      // For example in a host test environment.
-      env->ExceptionClear();
-      ALOGW("Could not find Build class.");
-    }
-  }
+  // On Android this resets Build.CPU_ABI and CPU_ABI2 here, in a class the zygote preloaded. In ATL
+  // the runtime is started by the embedder, which registers the framework's natives only after
+  // JNI_CreateJavaVM returns: initialising android.os.Build now runs its static initialiser without
+  // them, and the class stays unusable for the whole process. ATL's framework derives the ABIs of
+  // Build (SystemProperties) from os.arch, so setting os.arch below is what gives the app the
+  // bridged ABI.
 
   if (env_values->os_arch != nullptr) {
     jclass sclass_id = env->FindClass("java/lang/System");
@@ -559,7 +536,7 @@ bool InitializeNativeBridge(JNIEnv* env, const char* instruction_set) {
         ReleaseAppCodeCacheDir();
       } else {
         // Unload the library.
-        dlclose(native_bridge_handle);
+        bionic_dlclose(native_bridge_handle);
         CloseNativeBridge(true);
       }
     }
@@ -579,7 +556,7 @@ void UnloadNativeBridge() {
     case NativeBridgeState::kPreInitialized:
     case NativeBridgeState::kInitialized:
       // Unload.
-      dlclose(native_bridge_handle);
+      bionic_dlclose(native_bridge_handle);
       CloseNativeBridge(false);
       break;
 
@@ -656,6 +633,17 @@ void* NativeBridgeGetTrampolineForFunctionPointer(const void* method,
           CRITICAL_NATIVE_SUPPORT_VERSION);
     return nullptr;
   }
+}
+
+bool NativeBridgeIsNativeBridgeFunctionPointer(const void* method) {
+  if (NativeBridgeInitialized()) {
+    if (isCompatibleWith(IDENTIFY_NATIVELY_BRIDGED_FUNCTION_POINTERS_VERSION)) {
+      return callbacks->isNativeBridgeFunctionPointer(method);
+    }
+    ALOGW("not compatible with version %d, unable to call isNativeBridgeFunctionPointer",
+          IDENTIFY_NATIVELY_BRIDGED_FUNCTION_POINTERS_VERSION);
+  }
+  return false;
 }
 
 bool NativeBridgeIsSupported(const char* libpath) {

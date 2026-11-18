@@ -913,7 +913,8 @@ bool Runtime::Start() {
     InitNonZygoteOrPostFork(self->GetJniEnv(),
                             /* is_system_server= */ false,
                             action,
-                            GetInstructionSetString(kRuntimeISA));
+                            native_bridge_isa_.empty() ? GetInstructionSetString(kRuntimeISA)
+                                                       : native_bridge_isa_.c_str());
   }
 
   StartDaemonThreads();
@@ -1287,6 +1288,7 @@ bool Runtime::Init(RuntimeArgumentMap&& runtime_options_in) {
 
   no_sig_chain_ = runtime_options.Exists(Opt::NoSigChain);
   force_native_bridge_ = runtime_options.Exists(Opt::ForceNativeBridge);
+  native_bridge_isa_ = runtime_options.ReleaseOrDefault(Opt::NativeBridgeIsa);
 
   Split(runtime_options.GetOrDefault(Opt::CpuAbiList), ',', &cpu_abilist_);
 

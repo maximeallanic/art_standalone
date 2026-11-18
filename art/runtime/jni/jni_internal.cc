@@ -51,6 +51,7 @@
 #include "java_vm_ext.h"
 #include "jni_env_ext.h"
 #include "jvalue-inl.h"
+#include "nativebridge/native_bridge.h"
 #include "mirror/class-alloc-inl.h"
 #include "mirror/class-inl.h"
 #include "mirror/class_loader.h"
@@ -2767,6 +2768,23 @@ class JNI {
         // TODO: make this a hard register error in the future.
       }
 
+      // A pointer into a natively bridged library is translated code: the runtime calls it through
+      // a trampoline of the bridge, as it does for a method it found by dlsym in that library.
+      if (android::NativeBridgeIsNativeBridgeFunctionPointer(fnPtr)) {
+        uint32_t shorty_length;
+        const char* shorty = m->GetShorty(&shorty_length);
+        android::JNICallType jni_call_type = m->IsCriticalNative()
+            ? android::JNICallType::kJNICallTypeCriticalNative
+            : android::JNICallType::kJNICallTypeRegular;
+        const void* trampoline = android::NativeBridgeGetTrampolineForFunctionPointer(
+            fnPtr, shorty, shorty_length, jni_call_type);
+        if (UNLIKELY(trampoline == nullptr)) {
+          LOG(ERROR) << "JNI RegisterNativeMethods: the native bridge has no trampoline for "
+                     << m->PrettyMethod();
+          return JNI_ERR;
+        }
+        fnPtr = trampoline;
+      }
       const void* final_function_ptr = m->RegisterNative(fnPtr);
       UNUSED(final_function_ptr);
     }
