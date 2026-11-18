@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "../../../bionic_translation/linker/dlfcn.h"
 #include "nativebridge/native_bridge.h"
 
 #include <cstring>
@@ -105,7 +106,8 @@ void* OpenSystemLibrary(const char* path, int flags) {
   };
   return android_dlopen_ext(path, flags, &dlextinfo);
 #else
-  return dlopen(path, flags);
+  // a native bridge is an Android (bionic) library, loaded like the app's own libraries
+  return bionic_dlopen(path, flags);
 #endif
 }
 
@@ -306,7 +308,7 @@ bool LoadNativeBridge(const char* nb_library_filename,
       void* handle = OpenSystemLibrary(nb_library_filename, RTLD_LAZY);
 
       if (handle != nullptr) {
-        callbacks = reinterpret_cast<NativeBridgeCallbacks*>(dlsym(handle,
+        callbacks = reinterpret_cast<NativeBridgeCallbacks*>(bionic_dlsym(handle,
                                                                    kNativeBridgeInterfaceSymbol));
         if (callbacks != nullptr) {
           if (isCompatibleWith(NAMESPACE_VERSION)) {
@@ -316,15 +318,15 @@ bool LoadNativeBridge(const char* nb_library_filename,
             ALOGW("Unsupported native bridge API in %s (is version %d not compatible with %d)",
                   nb_library_filename, callbacks->version, NAMESPACE_VERSION);
             callbacks = nullptr;
-            dlclose(handle);
+            bionic_dlclose(handle);
           }
         } else {
-          dlclose(handle);
+          bionic_dlclose(handle);
           ALOGW("Unsupported native bridge API in %s: %s not found",
                 nb_library_filename, kNativeBridgeInterfaceSymbol);
         }
       } else {
-        ALOGW("Failed to load native bridge implementation: %s", dlerror());
+        ALOGW("Failed to load native bridge implementation: %s", bionic_dlerror());
       }
 
       // Two failure conditions: could not find library (dlopen failed), or could not find native
@@ -559,7 +561,7 @@ bool InitializeNativeBridge(JNIEnv* env, const char* instruction_set) {
         ReleaseAppCodeCacheDir();
       } else {
         // Unload the library.
-        dlclose(native_bridge_handle);
+        bionic_dlclose(native_bridge_handle);
         CloseNativeBridge(true);
       }
     }
@@ -579,7 +581,7 @@ void UnloadNativeBridge() {
     case NativeBridgeState::kPreInitialized:
     case NativeBridgeState::kInitialized:
       // Unload.
-      dlclose(native_bridge_handle);
+      bionic_dlclose(native_bridge_handle);
       CloseNativeBridge(false);
       break;
 
