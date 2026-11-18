@@ -1086,6 +1086,11 @@ class Runtime {
   // Force the use of native bridge even if the app ISA matches the runtime ISA.
   bool force_native_bridge_;
 
+  // The instruction set of the app's native code, which the native bridge translates. A zygote
+  // child is told by the zygote; a runtime started directly (-Xforce-nb-testing) needs it from
+  // -XX:NativeBridgeIsa, and defaults to the runtime's own.
+  std::string native_bridge_isa_;
+
   // Whether or not a native bridge has been loaded.
   //
   // The native bridge allows running native code compiled for a foreign ISA. The way it works is,
