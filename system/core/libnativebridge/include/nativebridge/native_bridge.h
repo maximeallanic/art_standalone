@@ -100,6 +100,10 @@ void* NativeBridgeGetTrampolineForFunctionPointer(const void* method,
                                                   uint32_t len,
                                                   enum JNICallType jni_call_type);
 
+// Whether the method pointer belongs to the native bridge address space, i.e. is translated
+// code: a pointer the app registered with RegisterNatives from a bridged library.
+bool NativeBridgeIsNativeBridgeFunctionPointer(const void* method);
+
 // True if native library paths are valid and is for an ABI that is supported by native bridge.
 // The *libpath* must point to a library.
 //
@@ -413,6 +417,17 @@ struct NativeBridgeCallbacks {
                                            const char* shorty,
                                            uint32_t len,
                                            enum JNICallType jni_call_type);
+
+  // Check if the method pointer belongs to native_bridge address space.
+  //
+  // Parameters:
+  //   method [IN] pointer to a method implementation.
+  //
+  // Returns:
+  //   true if the method is in the native bridge implementation address space, false otherwise.
+  //
+  // Introduced in: version 8
+  bool (*isNativeBridgeFunctionPointer)(const void* method);
 };
 
 // Runtime interfaces to native bridge.
