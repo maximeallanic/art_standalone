@@ -533,9 +533,15 @@ ALWAYS_INLINE ArtMethod* FindMethodToCall(uint32_t method_idx,
       UNREACHABLE();
     }
     case kInterface: {
-      size_t imt_index = resolved_method->GetImtIndex();
       PointerSize pointer_size = class_linker->GetImagePointerSize();
       ObjPtr<mirror::Class> klass = (*this_object)->GetClass();
+      if (UNLIKELY(resolved_method->GetDeclaringClass()->IsObjectClass())) {
+        // dx emits invoke-interface for j.l.Object methods called on an interface-typed receiver
+        // (e.g. callback.getClass()). They are not in the IMT: GetImtIndex() would hash the dex method
+        // index and pick whichever interface method owns that slot. Dispatch through the vtable.
+        return klass->FindVirtualMethodForInterface(resolved_method, pointer_size);
+      }
+      size_t imt_index = resolved_method->GetImtIndex();
       ArtMethod* imt_method = klass->GetImt(pointer_size)->Get(imt_index, pointer_size);
       if (!imt_method->IsRuntimeMethod()) {
         if (kIsDebugBuild) {
