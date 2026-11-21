@@ -255,7 +255,10 @@ class ElfCompilationUnitWriter {
             info_.StartTag(DW_TAG_variable);
             WriteName(var.name_);
             WriteLazyType(var.descriptor_);
-            bool is64bitValue = var.descriptor_[0] == 'D' || var.descriptor_[0] == 'J';
+            // A local variable entry may carry no type (descriptor_ is null, e.g. in dex files
+            // processed by shrinkers): WriteLazyType already accepts that, so must this check.
+            bool is64bitValue = var.descriptor_ != nullptr &&
+                                (var.descriptor_[0] == 'D' || var.descriptor_[0] == 'J');
             WriteRegLocation(mi,
                              dex_reg_maps,
                              var.reg_,
