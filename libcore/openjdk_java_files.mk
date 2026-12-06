@@ -904,6 +904,7 @@ openjdk_javadoc_files := \
     ojluni/src/main/java/java/util/HashMap.java \
     ojluni/src/main/java/java/util/HashSet.java \
     ojluni/src/main/java/java/util/Hashtable.java \
+    ojluni/src/main/java/java/util/IcuTimeZone.java \
     ojluni/src/main/java/java/util/IdentityHashMap.java \
     ojluni/src/main/java/java/util/IllegalFormatCodePointException.java \
     ojluni/src/main/java/java/util/IllegalFormatConversionException.java \
