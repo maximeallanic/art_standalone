@@ -435,17 +435,7 @@ public class WolfSSLAuthStore {
                 if (in > 0 && diff > in) {
                     current.invalidate();
                 }
-                try {
-                    current.setNativeTimeout(in);
-                } catch (IllegalStateException e) {
-                    /* Native WolfSSLSession has been freed,
-                     * invalidate this session entry */
-                    WolfSSLDebug.log(getClass(), WolfSSLDebug.INFO,
-                        "Native session freed while updating " +
-                        "timeout, invalidating cache entry: " +
-                        e.getMessage());
-                    current.invalidate();
-                }
+                current.setNativeTimeout(in);
             }
         }
     }
