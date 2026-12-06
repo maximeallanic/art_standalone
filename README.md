@@ -1,3 +1,5 @@
+> **This is the `atl-m3e` branch of a fork.** It is upstream plus our additions: read [FORK.md](FORK.md) first. Beta, one-machine tested. Upstream: https://gitlab.com/android_translation_layer/art_standalone
+
 ### dependencies
 
 debian based distros:
